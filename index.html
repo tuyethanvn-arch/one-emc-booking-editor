@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ONE & EMC Booking Editor</title>
+<style>
+:root{--bg:#eef2ee;--card:#fbfcfa;--ink:#1f3a33;--mut:#5f7a70;--g:#22603f;--line:#c9d6cc;--warn:#a65b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1{font-size:34px;margin:0}small,.mut{color:var(--mut)}
+.wrap{display:grid;grid-template-columns:380px 1fr;background:var(--card);border:1px solid var(--line);border-radius:22px;margin-top:16px;overflow:hidden}
+.col{padding:24px}.col+.col{border-left:1px solid var(--line)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.col+.col{border:0;border-top:1px solid var(--line)}}
+.k{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--mut);margin:0 0 14px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+textarea{font:12px/1.5 ui-monospace,Menlo,monospace;min-height:110px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rule{display:grid;grid-template-columns:1fr 1fr 30px;gap:6px;margin:6px 0}
+.rule button{padding:0}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#fff;padding:10px 14px;color:var(--ink)}
+button.p{background:var(--g);color:#fff;border-color:var(--g);font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drop{border:2px dashed #9dbba9;border-radius:14px;padding:34px;text-align:center;background:#f5f9f6}
+.drop.on{background:#e3f1e8}.drop b{font-size:18px}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:16px 0;padding:6px 14px 14px}
+.sub{background:#edf3ee;border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin-top:14px}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:14px;background:#fff}summary{cursor:pointer;font-weight:700}
+#msg{margin:8px 0}.warn{color:var(--warn)}
+#log{font-size:13px;max-height:150px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px 8px 28px;margin:8px 0}
+.nav{display:flex;gap:12px;align-items:center;margin:12px 0}
+.stage{background:#dfe6e0;padding:14px;border-radius:14px;overflow:auto;max-height:80vh}
+.pg{position:relative;margin:0 auto;box-shadow:0 2px 12px #0003;background:#fff;width:max-content}
+.pg canvas{display:block}.ov{position:absolute;inset:0}
+.hit{position:absolute;cursor:text}.hit:hover{background:#2f8f5b30;outline:1px solid #2f8f5b}
+</style></head><body>
+<h1>ONE &amp; EMC Booking Editor</h1><small>Chỉnh &rarr; xem trước &rarr; ưng ý mới tải</small>
+<div class="wrap">
+<div class="col">
+ <p class="k">01 / CHỌN BỘ THAY THẾ</p>
+ <label style="margin-top:0">Hãng tàu</label><select id="carrier"><option>ONE</option><option>EMC</option></select>
+ <label>Mẫu thông tin</label><select id="tpl"></select>
+ <p class="mut" style="font-size:13px">Chọn mẫu hoặc tự thêm quy tắc. Chỉ áp dụng khi bấm “Kiểm tra &amp; xem trước”.</p>
+ <div class="g2 k" style="margin:14px 0 0"><span>NỘI DUNG GỐC</span><span>THAY BẰNG</span></div>
+ <div id="rules"></div><button id="addRule" style="margin-top:6px">+ Thêm quy tắc</button>
+ <details><summary>Danh mục depot / bãi (sửa được)</summary>
+  <label>ONE – bãi lấy &amp; hạ (TÊN | ĐỊA CHỈ | SĐT)</label><textarea id="cOne"></textarea>
+  <label>EMC – Empty pick up (TÊN | SĐT)</label><textarea id="cEp"></textarea>
+  <label>EMC – Inland return (TÊN | SĐT)</label><textarea id="cEr"></textarea>
+  <button id="saveCat" style="margin-top:8px">Lưu danh mục</button></details>
+ <p class="mut" style="font-size:13px;background:#edf3ee;border-radius:12px;padding:12px;margin-top:16px">ONE: Helvetica (đậm nếu chữ gốc đậm) · EMC: Courier Bold. Chữ mới được viết đè lên ô trắng, bỏ dấu tiếng Việt. PDF scan (ảnh) không sửa được.</p>
+</div>
+<div class="col">
+ <p class="k">02 / TẢI LÊN &amp; KIỂM TRA</p>
+ <div class="drop" id="drop"><b>Chọn hoặc thả PDF</b><br><a href="#" id="pick" style="color:var(--mut)">hoặc chọn PDF trên thiết bị</a><input type="file" id="file" accept="application/pdf" hidden></div>
+ <p id="fname" class="mut">Chưa chọn tài liệu</p>
+ <fieldset><legend>Chỉnh nhanh</legend>
+  <div class="g2"><div><label>Số booking (tên file xuất)</label><input id="bk"></div><div><label>Số lượng cont</label><input id="qty" inputmode="numeric" placeholder="Giữ nguyên"></div>
+  <div><label>Nhiệt độ (°C)</label><input id="temp" placeholder="Giữ nguyên"></div></div>
+  <div class="sub"><label>Nơi lấy cont rỗng (Empty Pick Up)</label><select id="pSel"></select>
+   <div class="g2"><div><label>Tên bãi</label><input id="pN"></div><div class="addr"><label>Địa chỉ</label><input id="pA"></div><div><label>Điện thoại</label><input id="pT"></div></div></div>
+  <div class="sub"><label id="rLbl">Nơi hạ cont (Full Return CY)</label><select id="rSel"></select>
+   <div class="g2"><div><label>Tên bãi hạ</label><input id="rN"></div><div class="addr"><label>Địa chỉ</label><input id="rA"></div><div><label>Điện thoại</label><input id="rT"></div></div>
+   <small class="mut">Chọn trong danh sách thì thông tin tự điền (sửa tay được). Chọn “Giữ nguyên” để không đổi.</small></div>
+ </fieldset>
+ <div class="bar"><button class="p" id="run" disabled>Kiểm tra &amp; xem trước →</button><button id="dl" disabled>Tải PDF đã sửa ↓</button></div>
+ <div id="msg" class="mut">Hãy tải PDF lên.</div><ol id="log" hidden></ol>
+ <div class="nav"><button id="prev">←</button><span id="pn">0 / 0</span><button id="next">→</button>
+  <label style="margin:0;font-weight:400"><input type="checkbox" id="orig" style="width:auto"> Xem bản gốc</label>
+  <select id="zoom" style="width:auto;margin-left:auto"><option value="fit">Vừa màn hình</option><option value="1">100%</option><option value="1.3">130%</option><option value="1.7">170%</option></select></div>
+ <p class="mut" style="font-size:13px;margin:0 0 8px">Bấm vào một dòng chữ trên trang để sửa riêng chữ đó; trang tự cập nhật.</p>
+ <div class="stage"><div class="pg" id="pg"><canvas id="cv"></canvas><div class="ov" id="ov"></div></div></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), flex=s=>esc(s.trim()).replace(/\s+/g,'\\s+');
+const ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D');
+
+/* ---------- Danh mục & mẫu ---------- */
+const DEF={
+cOne:`TAN CANG MY THUY | Tan Cang My Thuy Street K1 Cat Lai IZ Thanh My Loi Ward District 2 Ho Chi Minh City | 28-37422398
+ICD TAY NAM | ICD Tay Nam Tanamexco Truong Tho Ward Thu Duc Dist HCMC | 28-3712398
+SOWATCO LONG BINH PORT | 1352/36 Nguyen Xien Street Long Binh Ward Dist 9 Hochiminh City Vietnam | 2837326062
+PHUC LONG ICD - PORT | Phuc Long Icd - Port Truong Tho Ward Thuduc District Ho Chi Minh City | 28-37312873
+SP-ITC INTERNATIONAL CONTAINER | SP-ITC International Container Terminal  990 Street  Phu Huu Ward  Dist. 9   Ho Chi Minh City | 28-37315050
+G-FORTUNE DEPOT | Hanoi Highway Quyet Thang Quarter Binh Thang Ward Di An Town Binh Duong Province | 27403739202
+BINH DUONG PORT | Binh Duong Port National Highway No. 1 Binh Thang Ward Di An District | 273-3749470
+CAT LAI TERMINAL | Cat Lai Terminal Ltd 2 Saigon Newport Company Nguyen Thi Dinh Street Cat Lai Ward District 2 | 28-38976394`,
+cEp:`G-FORTUNE TAN VAN 2 DEPOT | 0274-3797509
+TAN CANG - MY THUY DEPOT | 08-931870861
+AP-622 Depot (SOLOG Thu Duc) | 028-37280337
+G-FORTUNE (DONG AN) | 0274-3763803`,
+cEr:`CAT LAI TERMINAL | 08-7422254
+TERMINAL CAT LAI GIANG NAM (Gate E) | 28-62698686
+GEMALINK INTERNATIONAL PORT | 254-2479999
+INTERNATIONAL TRANSPORTATION AND TRADING J.P COMPANY (SP-ITC) | 08-37315050`};
+const TPL={
+ONE:{'Chỉ chỉnh booking':[],
+ 'Lucasta → Bigsun':[['Vinh, Doan / LUCASTA COMPANY LIMITED(Tel:84-0974-470001 / Fax:84-0974-470001','BIGSUN LOGISTICS COMPANY LIMITED'],['LUCASTA COMPANY LIMITED','BIGSUN LOGISTICS COMPANY LIMITED'],['TSGNN00444A','SGNN02374A']],
+ 'Bigsun → Lucasta':[['Han, Cao / BIGSUN LOGISTICS COMPANY LIMITED(Tel:84-0902879305 / Fax:','Vinh, Doan / LUCASTA COMPANY LIMITED(Tel:84-0974-470001 / Fax:84-0974-470001'],['BIGSUN LOGISTICS COMPANY LIMITED','LUCASTA COMPANY LIMITED'],['BIGSUN LOGISTICS COMPANY','LUCASTA COMPANY LIMITED'],['TSGNN02189A','TSGNN00444A']]},
+EMC:{'Chỉ chỉnh booking':[],
+ 'Goods Link → Lucasta':[['GOODS LINK JOINT STOCK COMPANY','LUCASTA CO., LTD'],['SIKA NGUYEN','HANH NGUYEN'],['HELEN HELEN','ROSE NGUYEN'],['0084-28-22246888','84-93-1872464']],
+ 'Goods Link → Bigsun':[['GOODS LINK JOINT STOCK COMPANY','BIGSUN LOGISTICS COMPANY LIMITED'],['SIKA NGUYEN','IRIS VO'],['HELEN HELEN','MIA NGUYEN'],['0084-28-22246888','84-97-4470001']],
+ 'Bigsun → Lucasta':[['BIGSUN LOGISTICS COMPANY LIMITED','LUCASTA CO., LTD'],['BIGSUN','LUCASTA'],['MIA NGUYEN','HANH NGUYEN'],['089-932-3846','84-93-1872464'],['0274-3797509','0274-3824688']]}};
+let cat={};
+try{cat=JSON.parse(localStorage.getItem('bk_cat')||'{}')}catch(e){}
+['cOne','cEp','cEr'].forEach(k=>$(k).value=cat[k]||DEF[k]);
+const parse=(k,n)=>$(k).value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]).map(a=>({n:a[0],a:n==3?a[1]||'':'',t:a[n==3?2:1]||''}));
+const carrier=()=>$('carrier').value;
+const pickList=()=>parse(carrier()=='ONE'?'cOne':'cEp',carrier()=='ONE'?3:2);
+const retList=()=>parse(carrier()=='ONE'?'cOne':'cEr',carrier()=='ONE'?3:2);
+
+function fillSel(sel,list,pre){sel.innerHTML='<option value="">Giữ nguyên</option>'+list.map((e,i)=>`<option value="${i}">${e.n}</option>`).join('');
+ ['N','A','T'].forEach(c=>$(pre+c).value='')}
+function bindSel(sel,list,pre){sel.onchange=()=>{const e=list()[sel.value];$(pre+'N').value=e?e.n:'';$(pre+'A').value=e?e.a:'';$(pre+'T').value=e?e.t:'';stale()}}
+function refreshUI(){const c=carrier();
+ $('tpl').innerHTML=Object.keys(TPL[c]).map(k=>`<option>${k}</option>`).join('');
+ loadRules();fillSel($('pSel'),pickList(),'p');fillSel($('rSel'),retList(),'r');
+ document.querySelectorAll('.addr').forEach(d=>d.style.display=c=='ONE'?'':'none');
+ $('rLbl').textContent=c=='ONE'?'Nơi hạ cont (Full Return CY)':'Nơi hạ cont (Inland Return To)';stale()}
+bindSel($('pSel'),pickList,'p');bindSel($('rSel'),retList,'r');
+$('carrier').onchange=refreshUI;$('tpl').onchange=loadRules;
+$('saveCat').onclick=()=>{try{localStorage.setItem('bk_cat',JSON.stringify({cOne:$('cOne').value,cEp:$('cEp').value,cEr:$('cEr').value}))}catch(e){}refreshUI();msg('Đã lưu danh mục.')};
+
+function addRule(o='',n=''){const d=document.createElement('div');d.className='rule';
+ d.innerHTML='<input placeholder="Nội dung gốc"><input placeholder="Thay bằng"><button title="Xóa">×</button>';
+ d.children[0].value=o;d.children[1].value=n;d.children[2].onclick=()=>{d.remove();stale()};d.oninput=stale;$('rules').appendChild(d)}
+function loadRules(){$('rules').innerHTML='';(TPL[carrier()][$('tpl').value]||[]).forEach(r=>addRule(...r));stale()}
+$('addRule').onclick=()=>addRule();
+
+/* ---------- Đọc PDF ---------- */
+let origBytes=null,orig=null,mod=null,modBytes=null,ready=false,manual={},detBk='',flattened=false,busy=false;
+async function readDoc(bytes){
+ const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise,pages=[];
+ for(let i=1;i<=pdf.numPages;i++){
+  const pg=await pdf.getPage(i),tc=await pg.getTextContent();
+  try{await pg.getOperatorList()}catch(e){}
+  const items=tc.items.map((t,idx)=>{let bold=false;try{bold=/bold|black|heavy|-bd/i.test(pg.commonObjs.get(t.fontName).name||'')}catch(e){}
+   return{idx,str:t.str,cur:t.str,x:t.transform[4],y:t.transform[5],w:t.width,fs:Math.hypot(t.transform[0],t.transform[1])||10,bold,
+    ok:Math.abs(t.transform[1])<.01&&Math.abs(t.transform[2])<.01,dirty:false}}).filter(t=>t.str!=='');
+  pages.push({items,rot:pg.rotate})}
+ const permissions=await pdf.getPermissions();
+ return{pdf,pages,permissions}}
+
+/* ---------- Bộ máy thay chữ ---------- */
+let log=[],warn=[],curPage=0;
+function lines(items){const ls=[];items.filter(t=>t.ok).sort((a,b)=>b.y-a.y||a.x-b.x).forEach(t=>{
+  const l=ls.find(l=>Math.abs(l.y-t.y)<2.5);l?l.it.push(t):ls.push({y:t.y,it:[t]})});
+ ls.forEach(l=>l.it.sort((a,b)=>a.x-b.x));return ls.sort((a,b)=>b.y-a.y)}
+function lineStr(l){let s='',map=[],pv=null;
+ for(const t of l.it){if(pv){const g=t.x-(pv.x+pv.w);if(g>6)s+='\n';else if(g>1.2&&!/\s$/.test(s)&&!/^\s/.test(t.cur))s+=' '}
+  const st=s.length;s+=t.cur;map.push([t,st,s.length]);pv=t}
+ return{s,map}}
+function applyRe(l,re,to,all){let n=0,pos=0;
+ for(let g=0;g<30;g++){const{s,map}=lineStr(l);re.lastIndex=pos;const m=re.exec(s);if(!m||!m[0])break;
+  const a=m.index,b=a+m[0].length,rep=ascii(typeof to=='function'?to(m):to);
+  const hit=map.filter(([t,st,en])=>en>a&&st<b);if(!hit.length)break;
+  const[t0,s0]=hit[0],[t1,s1]=hit[hit.length-1];
+  const pre=t0.cur.slice(0,Math.max(0,a-s0)),suf=t1.cur.slice(Math.max(0,b-s1));
+  hit.forEach(([t])=>{t.cur='';t.dirty=true});t0.cur=pre+rep+suf;
+  log.push({p:curPage+1,a:m[0].replace(/\s+/g,' '),b:rep});n++;pos=a+rep.length;if(!all)break}
+ return n}
+function runSpec(ls,sp){let st=0,end=ls.length;
+ if(sp.anchor){st=ls.findIndex(l=>sp.anchor.test(lineStr(l).s));if(st<0)return 0;end=Math.min(ls.length,st+7)}
+ let n=0;for(let j=st;j<end;j++){const k=applyRe(ls[j],sp.re,sp.to,sp.all);if(k){n+=k;if(!sp.all)break}}return n}
+
+function fieldSpecs(ls,S){const out=[],one=S.carrier=='ONE';
+ const txt=i=>ls.slice(i,i+6).map(l=>lineStr(l).s).join(' ');
+ const group=(anc,box,list,label)=>{
+  if(!box.n&&!box.a&&!box.t)return;
+  const i=ls.findIndex(l=>anc.test(lineStr(l).s));if(i<0)return;
+  if(one){const t=txt(i).toLowerCase(),old=list.filter(e=>t.includes(e.n.toLowerCase())).sort((a,b)=>b.n.length-a.n.length)[0];
+   if(!old){warn.push(`Không nhận ra ${label} hiện tại trong danh mục ONE (trang ${curPage+1}) – hãy thêm bãi cũ vào danh mục.`);return}
+   if(box.n)out.push({anchor:anc,re:new RegExp(flex(old.n),'i'),to:()=>box.n});
+   if(box.a&&old.a)out.push({anchor:anc,re:new RegExp(flex(old.a),'i'),to:()=>box.a});
+   if(box.t&&old.t)out.push({anchor:anc,re:new RegExp('(?<![\\d-])'+esc(old.t)+'(?![\\d])'),to:()=>box.t})}
+  else{const lead=anc.source.replace(/\\/g,'');
+   if(box.n)out.push({anchor:anc,re:new RegExp('('+anc.source+'\\s*).*'),to:m=>m[1]+box.n});
+   if(box.t)out.push({anchor:anc,re:/(TELNO\s*:\s*).*/,to:m=>m[1]+box.t})}};
+ S.rules.slice().sort((a,b)=>b.o.length-a.o.length).forEach(r=>out.push({re:new RegExp(flex(r.o),'gi'),to:()=>r.n,all:true}));
+ if(S.qty)out.push(one?{re:/(\d{2}[A-Z]\.\s?[A-Z]+-)(\d+)/g,to:m=>m[1]+S.qty,all:true}:{re:/^\d+(?=\s*\/\s*\d{2}')/,to:()=>S.qty});
+ if(S.temp!==''&&!isNaN(+S.temp)){const c=+S.temp,f=(c*9/5+32).toFixed(1).replace(/^(-?)0\./,'$1.');
+  out.push(one?{re:/(-?\d+(?:\.\d+)?)(\s*`C\s*\(\s*)(-?[\d.]+)(\s*`F)/g,to:m=>c+m[2]+f+m[4],all:true}
+   :{re:/(TEMP:\s*)(-?[\d.]+)(\s*C)/g,to:m=>m[1]+(Number.isInteger(c)?c.toFixed(1):c)+m[3],all:true})}
+ group(one?/Empty Pick UP CY/i:/EMPTY PICK UP AT:/,S.pick,pickList(),'bãi lấy cont');
+ group(one?/Full Return CY/i:/INLAND RETURN TO:/,S.ret,retList(),'bãi hạ cont');
+ return out}
+
+function readState(){const g=p=>({n:$(p+'N').value.trim(),a:$(p+'A').value.trim(),t:$(p+'T').value.trim()});
+ return{carrier:carrier(),qty:$('qty').value.trim(),temp:$('temp').value.trim(),pick:g('p'),ret:g('r'),
+  rules:[...document.querySelectorAll('.rule')].map(d=>({o:d.children[0].value.trim(),n:d.children[1].value})).filter(r=>r.o)}}
+
+/* PDF-lib không giải mã PDF. Chỉ tạo bản sao hình ảnh nếu PDF cho phép
+   sửa nội dung, sao chép và in chất lượng cao; không bỏ qua quyền tài liệu. */
+function canEditProtected(P){
+ const F=pdfjsLib.PermissionFlag||{};
+ return Array.isArray(P)&&[F.MODIFY_CONTENTS||8,F.COPY||16,F.PRINT||4,F.PRINT_HIGH_QUALITY||2048].every(n=>P.includes(n));
+}
+async function openForEditing(){
+ flattened=false;
+ try{return await PDFLib.PDFDocument.load(origBytes)}catch(e){
+  if(!/encrypt/i.test(e.message||''))throw e;
+  if(!canEditProtected(orig.permissions))throw new Error('PDF được bảo vệ hoặc không cấp đủ quyền chỉnh sửa, sao chép và in. Vui lòng dùng bản PDF cho phép chỉnh sửa do hãng tàu cung cấp.');
+  const doc=await PDFLib.PDFDocument.create();
+  for(let i=1;i<=orig.pdf.numPages;i++){
+   const src=await orig.pdf.getPage(i),v=src.getViewport({scale:1});
+   const scale=Math.min(3,Math.sqrt(12000000/(v.width*v.height)),8192/Math.max(v.width,v.height));
+   const rv=src.getViewport({scale}),canvas=document.createElement('canvas');
+   canvas.width=Math.ceil(rv.width);canvas.height=Math.ceil(rv.height);
+   try{
+    await src.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport:rv,background:'#ffffff'}).promise;
+    const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Không thể tạo ảnh trang PDF.')),'image/png'));
+    const img=await doc.embedPng(await blob.arrayBuffer()),pg=doc.addPage([v.width,v.height]);
+    pg.drawImage(img,{x:0,y:0,width:v.width,height:v.height});
+    orig.pages[i-1].flatView=v;
+   }finally{canvas.width=canvas.height=0;}
+  }
+  flattened=true;return doc;
+ }
+}
+async function build(){
+ const S=readState(),doc=await openForEditing(),SF=PDFLib.StandardFonts;
+ const fH=await doc.embedFont(SF.Helvetica),fHB=await doc.embedFont(SF.HelveticaBold),fC=await doc.embedFont(SF.CourierBold);
+ log=[];warn=[];const pgs=doc.getPages();
+ orig.pages.forEach((P,i)=>{curPage=i;if(P.rot||!P.items.length)return;
+  P.items.forEach(t=>{t.cur=t.str;t.dirty=false});
+  const ls=lines(P.items);fieldSpecs(ls,S).forEach(sp=>runSpec(ls,sp));
+  P.items.forEach(t=>{const k=i+':'+t.idx;if(k in manual&&manual[k]!==t.str){log.push({p:i+1,a:t.str,b:manual[k]});t.cur=ascii(manual[k]);t.dirty=true}});
+  const pg=pgs[i],d=P.items.filter(t=>t.dirty).map(t=>{
+   if(!flattened)return t;
+   const v=P.flatView,[x,y]=v.convertToViewportPoint(t.x,t.y),u=Math.abs(v.transform[0]);
+   return {...t,x,y:v.height-y,w:t.w*u,fs:t.fs*u};
+  });
+  d.forEach(t=>pg.drawRectangle({x:t.x-.6,y:t.y-t.fs*.22,width:t.w+1.2,height:t.fs*1.05,color:PDFLib.rgb(1,1,1)}));
+  d.filter(t=>t.cur).forEach(t=>{const f=S.carrier=='EMC'?fC:(t.bold?fHB:fH);
+   let s=t.cur;try{f.encodeText(s)}catch(e){s=s.replace(/[^\x20-\x7e]/g,'?')}
+   pg.drawText(s,{x:t.x,y:t.y,size:t.fs,font:f,color:PDFLib.rgb(0,0,0)})})});
+ return doc.save()}
+
+/* ---------- Xem trước ---------- */
+let pageNo=1,token=0;
+async function render(){if(!orig)return;const myT=++token;
+ const useOrig=$('orig').checked||!mod,pdf=useOrig?orig.pdf:mod;
+ pageNo=Math.min(Math.max(1,pageNo),pdf.numPages);$('pn').textContent=pageNo+' / '+pdf.numPages;
+ const pg=await pdf.getPage(pageNo),v0=pg.getViewport({scale:1}),z=$('zoom').value;
+ const avail=$('pg').parentElement.clientWidth-30,sc=z=='fit'?Math.min(avail/v0.width,2):+z,v=pg.getViewport({scale:sc});
+ const cv=$('cv'),r=window.devicePixelRatio||1,tmp=document.createElement('canvas');
+ tmp.width=v.width*r;tmp.height=v.height*r;
+ await pg.render({canvasContext:tmp.getContext('2d'),viewport:v,transform:r!=1?[r,0,0,r,0,0]:null}).promise;
+ if(myT!==token)return;
+ cv.width=tmp.width;cv.height=tmp.height;cv.style.width=v.width+'px';cv.style.height=v.height+'px';cv.getContext('2d').drawImage(tmp,0,0);
+ const ov=$('ov');ov.innerHTML='';const P=orig.pages[pageNo-1];if(P.rot)return;
+ const hitView=(!useOrig&&flattened)?(await orig.pdf.getPage(pageNo)).getViewport({scale:sc}):v;
+ if(myT!==token)return;
+ P.items.filter(t=>t.ok&&t.str.trim()).forEach(t=>{const[x,y]=hitView.convertToViewportPoint(t.x,t.y),d=document.createElement('div');
+  d.className='hit';d.style.cssText=`left:${x}px;top:${y-t.fs*sc*.85}px;width:${t.w*sc}px;height:${t.fs*sc*1.1}px`;
+  d.onclick=()=>editItem(pageNo-1,t);ov.appendChild(d)})}
+async function editItem(i,t){if(busy)return;const k=i+':'+t.idx,v=prompt('Sửa chữ (để trống = xóa chữ):',k in manual?manual[k]:t.str);
+ if(v===null)return;if(v===t.str)delete manual[k];else manual[k]=v;await preview()}
+$('prev').onclick=()=>{pageNo--;render()};$('next').onclick=()=>{pageNo++;render()};
+$('orig').onchange=render;$('zoom').onchange=render;
+
+function msg(t,cls){$('msg').textContent=t;$('msg').className=cls||'mut'}
+function stale(){ready=false;$('dl').disabled=true;if(orig&&mod)msg('Có thay đổi – bấm “Kiểm tra & xem trước” để áp dụng.')}
+document.querySelectorAll('#qty,#temp,#pN,#pA,#pT,#rN,#rA,#rT').forEach(e=>e.oninput=stale);
+
+async function preview(){if(!orig||busy)return;busy=true;ready=false;mod=null;modBytes=null;$('dl').disabled=true;$('run').disabled=true;msg('Đang xử lý…');
+ try{modBytes=await build();mod=await pdfjsLib.getDocument({data:modBytes.slice()}).promise;
+  $('orig').checked=false;ready=true;$('dl').disabled=false;
+  $('log').hidden=!log.length;$('log').replaceChildren(...log.slice(0,60).map(l=>{const li=document.createElement('li');li.textContent=`Tr.${l.p}: “${l.a}” → “${l.b}”`;return li}));
+  const w=[...new Set(warn)];if(flattened)w.push('Bản sao PDF dạng hình ảnh; chữ gốc không còn chọn/copy được. Kiểm tra kỹ trước khi tải.');msg(`Đã áp dụng ${log.length} thay đổi. Xem kỹ rồi bấm Tải.`+(w.length?' ⚠ '+w.join(' '):''),w.length?'warn':'');
+  if(!log.length)msg('Chưa có thay đổi nào được áp dụng (không tìm thấy chữ cần thay).'+(w.length?' ⚠ '+w.join(' '):''),'warn');
+  await render()}
+ catch(e){console.error(e);ready=false;mod=null;modBytes=null;$('dl').disabled=true;$('orig').checked=true;try{await render()}catch(_){}msg('Lỗi: '+e.message,'warn')}
+ finally{busy=false;$('run').disabled=false}}
+$('run').onclick=preview;
+$('dl').onclick=()=>{if(!ready||!modBytes)return;const n=($('bk').value.trim()||detBk||'booking').replace(/[\\/:*?"<>|]/g,'_');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([modBytes],{type:'application/pdf'}));a.download=n+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+
+/* ---------- Tải file ---------- */
+async function load(f){if(!f||busy)return;busy=true;ready=false;orig=null;mod=null;modBytes=null;flattened=false;$('run').disabled=true;$('dl').disabled=true;msg('Đang đọc PDF…');
+ try{origBytes=new Uint8Array(await f.arrayBuffer());orig=await readDoc(origBytes);mod=null;manual={};ready=false;
+  const all=orig.pages.map(p=>p.items.map(t=>t.str).join(' ')).join(' ');
+  const emc=/EVERGREEN/i.test(all)&&!/OCEAN NETWORK EXPRESS/i.test(all);
+  if((emc?'EMC':'ONE')!==carrier()){$('carrier').value=emc?'EMC':'ONE';refreshUI()}
+  const m=emc?all.match(/BOOKING NO\s*:\s*(\d{9,})/i):all.match(/Booking No\s*:\s*([A-Z]{3}[A-Z0-9]+)/);
+  detBk=m?m[1]:f.name.replace(/\.pdf$/i,'');$('bk').value=detBk;
+  $('fname').textContent=`${f.name} · ${orig.pdf.numPages} trang · nhận diện: ${emc?'EMC':'ONE'}`;
+  if(!all.trim())msg('PDF không có lớp chữ (scan) – không thể sửa.','warn');else msg('Đã tải PDF. Chọn quy tắc rồi bấm Kiểm tra.');
+  $('run').disabled=false;$('dl').disabled=true;$('log').hidden=true;pageNo=1;render()}
+ catch(e){console.error(e);msg('Không đọc được PDF: '+e.message,'warn')}finally{busy=false}}
+$('pick').onclick=e=>{e.preventDefault();$('file').click()};$('file').onchange=e=>load(e.target.files[0]);
+const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');load(e.dataTransfer.files[0])};
+refreshUI();
+</script></body></html>
